@@ -1,6 +1,6 @@
 import { createServer } from "node:http";
 import { createReadStream } from "node:fs";
-import { access } from "node:fs/promises";
+import { access, readdir, readFile, stat } from "node:fs/promises";
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
@@ -8,6 +8,7 @@ import path from "node:path";
 import { networkInterfaces } from "node:os";
 import { fileURLToPath } from "node:url";
 import pty from "node-pty";
+import chokidar from "chokidar";
 import { WebSocket, WebSocketServer } from "ws";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -19,6 +20,7 @@ const joinToken = randomBytes(18).toString("base64url");
 const execFileAsync = promisify(execFile);
 const connections = new Map();
 const pollInterval = 1_000;
+const maxFileSize = 1024 * 1024;
 
 let baseSessionPromise;
 let hostClientId = null;
@@ -63,6 +65,11 @@ async function serveStatic(request, response) {
     requestUrl = new URL(request.url ?? "/", `http://${request.headers.host ?? "localhost"}`);
   } catch {
     sendText(response, 400, "Bad request\n");
+    return;
+  }
+
+  if (requestUrl.pathname.startsWith("/api/")) {
+    await serveApi(request, response, requestUrl);
     return;
   }
 
@@ -186,6 +193,215 @@ function startTerminal(sessionName) {
     env: terminalEnvironment(),
     encoding: "utf8"
   });
+}
+
+
+function sendJson(response, status, payload) {
+  const body = JSON.stringify(payload);
+  response.writeHead(status, {
+    "Content-Type": "application/json; charset=utf-8",
+    "Content-Length": Buffer.byteLength(body),
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff"
+  });
+  response.end(body);
+}
+
+function ignoredFileName(name) {
+  return name === "node_modules" || name === ".git" || name.startsWith(".");
+}
+
+function relativeFilePath(value) {
+  if (typeof value !== "string" || value.length === 0 || value.length > 4096) {
+    return null;
+  }
+  const normalized = path.posix.normalize(value.replaceAll("\\", "/"));
+  if (normalized === "." || normalized.startsWith("../") || path.posix.isAbsolute(normalized)) {
+    return null;
+  }
+  const pieces = normalized.split("/");
+  if (pieces.some((piece) => !piece || ignoredFileName(piece))) {
+    return null;
+  }
+  return normalized;
+}
+
+function pathInside(root, relative) {
+  const candidate = path.resolve(root, ...relative.split("/"));
+  const resolvedRoot = path.resolve(root);
+  if (candidate !== resolvedRoot && !candidate.startsWith(resolvedRoot + path.sep)) {
+    return null;
+  }
+  return candidate;
+}
+
+function binaryBuffer(buffer) {
+  if (buffer.includes(0)) {
+    return true;
+  }
+  let controlCharacters = 0;
+  for (const byte of buffer) {
+    if ((byte < 7 || (byte > 14 && byte < 32)) && byte !== 9 && byte !== 10 && byte !== 13) {
+      controlCharacters += 1;
+    }
+  }
+  return buffer.length > 0 && controlCharacters / buffer.length > 0.02;
+}
+
+async function listDirectory(root, relative = "") {
+  const directory = pathInside(root, relative || ".");
+  if (!directory) {
+    return [];
+  }
+  let entries;
+  try {
+    entries = await readdir(directory, { withFileTypes: true });
+  } catch {
+    return [];
+  }
+
+  const nodes = [];
+  for (const entry of entries.sort((left, right) => {
+    if (left.isDirectory() !== right.isDirectory()) {
+      return left.isDirectory() ? -1 : 1;
+    }
+    return left.name.localeCompare(right.name);
+  })) {
+    if (ignoredFileName(entry.name) || entry.isSymbolicLink()) {
+      continue;
+    }
+    const childRelative = relative ? relative + "/" + entry.name : entry.name;
+    const childPath = pathInside(root, childRelative);
+    if (!childPath) {
+      continue;
+    }
+    if (entry.isDirectory()) {
+      nodes.push({ type: "directory", name: entry.name, path: childRelative, children: await listDirectory(root, childRelative) });
+      continue;
+    }
+    if (!entry.isFile()) {
+      continue;
+    }
+    try {
+      const fileStats = await stat(childPath);
+      if (fileStats.size > maxFileSize) {
+        continue;
+      }
+      const sample = await readFile(childPath);
+      if (!binaryBuffer(sample)) {
+        nodes.push({ type: "file", name: entry.name, path: childRelative, size: fileStats.size });
+      }
+    } catch {
+      // Files can disappear while the agent is writing them.
+    }
+  }
+  return nodes;
+}
+
+async function connectionCwd(connection) {
+  try {
+    const { stdout } = await runTmux(["display-message", "-p", "-t", "=" + connection.sessionName + ":", "#{pane_current_path}"]);
+    const cwd = stdout.trim();
+    if (cwd) {
+      connection.cwd = cwd;
+    }
+  } catch {
+    // Keep the last known cwd while tmux is between windows.
+  }
+  return connection.cwd ?? process.cwd();
+}
+
+function watcherOptions(cwd) {
+  return {
+    ignoreInitial: true,
+    awaitWriteFinish: { stabilityThreshold: 200, pollInterval: 50 },
+    ignored: (watchedPath) => {
+      const relative = path.relative(cwd, watchedPath);
+      return relative.split(path.sep).some((part) => part && ignoredFileName(part));
+    }
+  };
+}
+
+async function updateFileWatcher(connection) {
+  if (!connection.watcher) {
+    return;
+  }
+  const cwd = await connectionCwd(connection);
+  if (connection.watchedCwd === cwd) {
+    return;
+  }
+  await connection.watcher.close();
+  connection.watchedCwd = cwd;
+  connection.watcher = chokidar.watch(cwd, watcherOptions(cwd));
+  connection.watcher.on("all", () => sendControl(connection, { type: "files-changed" }));
+}
+
+async function ensureFileWatcher(connection) {
+  const cwd = await connectionCwd(connection);
+  if (connection.watcher && connection.watchedCwd === cwd) {
+    return;
+  }
+  if (connection.watcher) {
+    await connection.watcher.close();
+  }
+  connection.watchedCwd = cwd;
+  connection.watcher = chokidar.watch(cwd, watcherOptions(cwd));
+  connection.watcher.on("all", () => sendControl(connection, { type: "files-changed" }));
+}
+
+async function serveApi(request, response, requestUrl) {
+  if (request.method !== "GET") {
+    sendJson(response, 405, { error: "Method not allowed" });
+    return;
+  }
+  if (!tokenMatches(requestUrl.searchParams.get("token"))) {
+    sendJson(response, 401, { error: "Unauthorized" });
+    return;
+  }
+  const connection = connections.get(requestUrl.searchParams.get("client"));
+  if (!connection) {
+    sendJson(response, 404, { error: "Client session not found" });
+    return;
+  }
+
+  if (requestUrl.pathname === "/api/files") {
+    const cwd = await connectionCwd(connection);
+    await ensureFileWatcher(connection);
+    sendJson(response, 200, { cwd, tree: await listDirectory(cwd) });
+    return;
+  }
+
+  if (requestUrl.pathname === "/api/file") {
+    const relative = relativeFilePath(requestUrl.searchParams.get("path"));
+    if (!relative) {
+      sendJson(response, 400, { error: "Invalid file path" });
+      return;
+    }
+    const cwd = await connectionCwd(connection);
+    const filePath = pathInside(cwd, relative);
+    if (!filePath) {
+      sendJson(response, 400, { error: "Invalid file path" });
+      return;
+    }
+    try {
+      const fileStats = await stat(filePath);
+      if (!fileStats.isFile() || fileStats.size > maxFileSize) {
+        sendJson(response, 413, { error: "File is too large or not a regular file" });
+        return;
+      }
+      const content = await readFile(filePath);
+      if (binaryBuffer(content)) {
+        sendJson(response, 415, { error: "Binary files are not supported" });
+        return;
+      }
+      sendJson(response, 200, { path: relative, cwd, size: fileStats.size, content: content.toString("utf8") });
+    } catch {
+      sendJson(response, 404, { error: "File not found" });
+    }
+    return;
+  }
+
+  sendJson(response, 404, { error: "Not found" });
 }
 
 function parseControlFrame(data, isBinary) {
@@ -312,6 +528,7 @@ async function pollTmuxClients() {
       if (tmuxClient) {
         connection.windowIndex = tmuxClient.windowIndex;
         connection.windowName = tmuxClient.windowName;
+        void updateFileWatcher(connection);
       }
     }
     broadcastRoster();
@@ -413,6 +630,15 @@ function handleControlFrame(connection, control) {
         void jumpToConnection(connection, control.clientId);
       }
       return true;
+    case "open-file":
+      if (typeof control.path === "string") {
+        for (const other of connections.values()) {
+          if (other.id !== connection.id) {
+            sendControl(other, { type: "open-file", clientId: connection.id, path: control.path });
+          }
+        }
+      }
+      return true;
     default:
       return false;
   }
@@ -424,6 +650,10 @@ function cleanUpConnection(connection) {
   }
   connection.cleanedUp = true;
   connections.delete(connection.id);
+  if (connection.watcher) {
+    void connection.watcher.close();
+    connection.watcher = null;
+  }
   if (hostClientId === connection.id) {
     hostClientId = null;
   }
@@ -464,6 +694,9 @@ async function attachTerminal(websocket) {
     typing: false,
     windowIndex: null,
     windowName: "connecting…",
+    cwd: process.cwd(),
+    watcher: null,
+    watchedCwd: null,
     canControl: false,
     controlRequested: false,
     cleanedUp: false

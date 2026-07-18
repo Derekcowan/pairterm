@@ -2,6 +2,15 @@ import { Terminal } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
 import "@xterm/xterm/css/xterm.css";
 import "./styles.css";
+import { EditorState } from "@codemirror/state";
+import { EditorView } from "@codemirror/view";
+import { javascript } from "@codemirror/lang-javascript";
+import { json as jsonLanguage } from "@codemirror/lang-json";
+import { markdown } from "@codemirror/lang-markdown";
+import { html } from "@codemirror/lang-html";
+import { css } from "@codemirror/lang-css";
+import { python } from "@codemirror/lang-python";
+import { oneDark } from "@codemirror/theme-one-dark";
 
 const terminalElement = document.querySelector("#terminal");
 const statusElement = document.querySelector("#connection-status");
@@ -12,6 +21,14 @@ const requestControlButton = document.querySelector("#request-control");
 const viewerCountElement = document.querySelector("#viewer-count");
 const roomContextElement = document.querySelector("#room-context");
 const participantsElement = document.querySelector("#participants");
+const filePanel = document.querySelector("#file-panel");
+const filePanelToggle = document.querySelector("#file-panel-toggle");
+const fileTreeElement = document.querySelector("#file-tree");
+const fileCwdElement = document.querySelector("#file-cwd");
+const fileViewer = document.querySelector("#file-viewer");
+const fileNameElement = document.querySelector("#file-name");
+const fileEditorElement = document.querySelector("#file-editor");
+const closeFileButton = document.querySelector("#close-file");
 const terminal = new Terminal({
   cursorBlink: true,
   fontFamily: "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace",
@@ -38,6 +55,8 @@ let clientId;
 let roster = [];
 let followingId = null;
 let lastFollowedWindow = null;
+let fileEditor;
+let currentFilePath;
 
 terminal.loadAddon(fitAddon);
 terminal.open(terminalElement);
@@ -278,8 +297,10 @@ function toggleFollow(targetId) {
 }
 
 function applyRoster(message) {
+  const firstRoster = clientId !== message.you;
   clientId = message.you;
   roster = Array.isArray(message.clients) ? message.clients : [];
+  if (firstRoster) void loadFiles();
   updateControlUi();
   renderRoster();
   syncFollow();
@@ -295,6 +316,14 @@ function handleServerControl(message) {
   }
   if (message.type === "notice") {
     terminal.writeln(`\r\n\x1b[33m${message.message}\x1b[0m`);
+    return true;
+  }
+  if (message.type === "files-changed") {
+    void loadFiles();
+    return true;
+  }
+  if (message.type === "open-file") {
+    if (followingId === message.clientId && typeof message.path === "string") void openFile(message.path, false);
     return true;
   }
   return false;
@@ -343,6 +372,121 @@ function markTyping() {
   }, 900);
 }
 
+
+function fileApiUrl(endpoint, params = {}) {
+  const url = new URL(endpoint, window.location.href);
+  url.searchParams.set("token", joinToken());
+  url.searchParams.set("client", clientId);
+  for (const [key, value] of Object.entries(params)) url.searchParams.set(key, value);
+  return url;
+}
+
+function languageForFile(filePath) {
+  const lower = filePath.toLowerCase();
+  if (lower.endsWith(".js") || lower.endsWith(".jsx") || lower.endsWith(".ts") || lower.endsWith(".tsx")) return javascript({ typescript: lower.endsWith(".ts") || lower.endsWith(".tsx") });
+  if (lower.endsWith(".json")) return jsonLanguage();
+  if (lower.endsWith(".md") || lower.endsWith(".markdown")) return markdown();
+  if (lower.endsWith(".html") || lower.endsWith(".htm")) return html();
+  if (lower.endsWith(".css")) return css();
+  if (lower.endsWith(".py")) return python();
+  return null;
+}
+
+function renderFileTree(nodes, parent) {
+  for (const node of nodes) {
+    if (node.type === "directory") {
+      const details = document.createElement("details");
+      details.open = true;
+      const summary = document.createElement("summary");
+      summary.textContent = "📁 " + node.name;
+      details.append(summary);
+      const children = document.createElement("div");
+      children.className = "file-tree-children";
+      renderFileTree(node.children ?? [], children);
+      details.append(children);
+      parent.append(details);
+      continue;
+    }
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "file-tree-file";
+    button.textContent = "📄 " + node.name;
+    button.title = node.path;
+    button.addEventListener("click", () => void openFile(node.path));
+    parent.append(button);
+  }
+}
+
+async function loadFiles() {
+  if (!clientId || !joinToken()) return;
+  fileTreeElement.replaceChildren();
+  const loading = document.createElement("span");
+  loading.className = "file-panel-muted";
+  loading.textContent = "Loading files…";
+  fileTreeElement.append(loading);
+  try {
+    const response = await fetch(fileApiUrl("/api/files"));
+    const payload = await response.json();
+    if (!response.ok) throw new Error(payload.error ?? "Could not list files");
+    fileCwdElement.textContent = payload.cwd;
+    fileTreeElement.replaceChildren();
+    renderFileTree(payload.tree ?? [], fileTreeElement);
+    if (!payload.tree?.length) {
+      const empty = document.createElement("span");
+      empty.className = "file-panel-muted";
+      empty.textContent = "No readable files here yet.";
+      fileTreeElement.append(empty);
+    }
+  } catch (error) {
+    fileTreeElement.replaceChildren();
+    const failure = document.createElement("span");
+    failure.className = "file-panel-error";
+    failure.textContent = error.message;
+    fileTreeElement.append(failure);
+  }
+}
+
+async function openFile(filePath, broadcast = true) {
+  if (!clientId || !joinToken()) return;
+  filePanel.dataset.open = "true";
+  fileViewer.dataset.visible = "true";
+  fileNameElement.textContent = filePath;
+  fileEditorElement.replaceChildren();
+  const loading = document.createElement("span");
+  loading.className = "file-panel-muted";
+  loading.textContent = "Loading…";
+  fileEditorElement.append(loading);
+  try {
+    const response = await fetch(fileApiUrl("/api/file", { path: filePath }));
+    const payload = await response.json();
+    if (!response.ok) throw new Error(payload.error ?? "Could not open file");
+    if (fileEditor) fileEditor.destroy();
+    const extensions = [oneDark, EditorView.lineWrapping, EditorState.readOnly.of(true), EditorView.editable.of(false)];
+    const language = languageForFile(filePath);
+    if (language) extensions.push(language);
+    fileEditorElement.replaceChildren();
+    fileEditor = new EditorView({ state: EditorState.create({ doc: payload.content, extensions }), parent: fileEditorElement });
+    currentFilePath = filePath;
+    if (broadcast) sendControl({ type: "open-file", path: filePath });
+  } catch (error) {
+    fileEditorElement.replaceChildren();
+    const failure = document.createElement("span");
+    failure.className = "file-panel-error";
+    failure.textContent = error.message;
+    fileEditorElement.append(failure);
+  }
+}
+
+function closeFile() {
+  if (fileEditor) {
+    fileEditor.destroy();
+    fileEditor = undefined;
+  }
+  currentFilePath = undefined;
+  fileViewer.dataset.visible = "false";
+  fileEditorElement.replaceChildren();
+}
+
 function connect(token) {
   identity = loadIdentity();
   const websocketUrl = new URL("/ws", window.location.href);
@@ -383,6 +527,12 @@ terminal.onData((data) => {
 requestControlButton.addEventListener("click", () => {
   sendControl({ type: "control-request" });
 });
+
+filePanelToggle.addEventListener("click", () => {
+  filePanel.dataset.open = filePanel.dataset.open !== "true" ? "true" : "false";
+  if (filePanel.dataset.open === "true") void loadFiles();
+});
+closeFileButton.addEventListener("click", closeFile);
 
 const resizeObserver = new ResizeObserver(scheduleFit);
 resizeObserver.observe(terminalElement);

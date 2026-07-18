@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 import pty from "node-pty";
 import chokidar from "chokidar";
 import { WebSocket, WebSocketServer } from "ws";
-import { Server as HocuspocusServer } from "@hocuspocus/server";
+import { Hocuspocus } from "@hocuspocus/server";
 import * as Y from "yjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -687,7 +687,7 @@ function documentFilePath(documentName) {
   return relativeFilePath(documentName.slice(collabPrefix.length));
 }
 
-const hocuspocus = new HocuspocusServer({
+const hocuspocus = new Hocuspocus({
   onAuthenticate: async ({ requestParameters }) => {
     if (!tokenMatches(requestParameters.get("token"))) throw new Error("Unauthorized");
   },
@@ -787,6 +787,11 @@ const websocketServer = new WebSocketServer({
   perMessageDeflate: false,
   maxPayload: 1024 * 1024
 });
+const collabWebsocketServer = new WebSocketServer({
+  noServer: true,
+  perMessageDeflate: false,
+  maxPayload: 1024 * 1024
+});
 
 server.on("upgrade", (request, socket, head) => {
   let requestUrl;
@@ -801,19 +806,38 @@ server.on("upgrade", (request, socket, head) => {
       rejectUpgrade(socket, 401, "Unauthorized");
       return;
     }
-    const collabServer = new WebSocketServer({ noServer: true, perMessageDeflate: false });
-    collabServer.handleUpgrade(request, socket, head, (websocket) => {
-      hocuspocus.handleConnection(websocket, request);
-    });
+    try {
+      collabWebsocketServer.handleUpgrade(request, socket, head, (websocket) => {
+        try {
+          hocuspocus.handleConnection(websocket, request);
+        } catch (error) {
+          console.error(`PairTerm collaboration connection failed: ${error.message}`);
+          websocket.close(1011, "Collaboration connection failed");
+        }
+      });
+    } catch (error) {
+      console.error(`PairTerm collaboration upgrade failed: ${error.message}`);
+      if (!socket.destroyed) rejectUpgrade(socket, 500, "WebSocket Upgrade Failed");
+    }
     return;
   }
   if (requestUrl.pathname !== "/ws" || !tokenMatches(requestUrl.searchParams.get("token"))) {
     rejectUpgrade(socket, 401, "Unauthorized");
     return;
   }
-  websocketServer.handleUpgrade(request, socket, head, (websocket) => {
-    websocketServer.emit("connection", websocket, request);
-  });
+  try {
+    websocketServer.handleUpgrade(request, socket, head, (websocket) => {
+      try {
+        websocketServer.emit("connection", websocket, request);
+      } catch (error) {
+        console.error(`PairTerm terminal connection failed: ${error.message}`);
+        websocket.close(1011, "Terminal connection failed");
+      }
+    });
+  } catch (error) {
+    console.error(`PairTerm terminal upgrade failed: ${error.message}`);
+    if (!socket.destroyed) rejectUpgrade(socket, 500, "WebSocket Upgrade Failed");
+  }
 });
 
 websocketServer.on("connection", (websocket) => {

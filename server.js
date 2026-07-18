@@ -1,6 +1,6 @@
 import { createServer } from "node:http";
 import { createReadStream } from "node:fs";
-import { access, readdir, readFile, stat } from "node:fs/promises";
+import { access, readdir, readFile, stat, writeFile } from "node:fs/promises";
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
@@ -10,6 +10,8 @@ import { fileURLToPath } from "node:url";
 import pty from "node-pty";
 import chokidar from "chokidar";
 import { WebSocket, WebSocketServer } from "ws";
+import { Server as HocuspocusServer } from "@hocuspocus/server";
+import * as Y from "yjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const publicDir = path.join(__dirname, "public");
@@ -21,6 +23,7 @@ const execFileAsync = promisify(execFile);
 const connections = new Map();
 const pollInterval = 1_000;
 const maxFileSize = 1024 * 1024;
+const collabPrefix = "pairterm-file:";
 
 let baseSessionPromise;
 let hostClientId = null;
@@ -333,7 +336,7 @@ async function updateFileWatcher(connection) {
   await connection.watcher.close();
   connection.watchedCwd = cwd;
   connection.watcher = chokidar.watch(cwd, watcherOptions(cwd));
-  connection.watcher.on("all", () => sendControl(connection, { type: "files-changed" }));
+  connection.watcher.on("all", (_event, changedPath) => { sendControl(connection, { type: "files-changed" }); const relative = path.relative(connection.watchedCwd ?? connection.cwd, changedPath); if (relative) sendControl(connection, { type: "file-changed", path: relative }); });
 }
 
 async function ensureFileWatcher(connection) {
@@ -350,7 +353,7 @@ async function ensureFileWatcher(connection) {
 }
 
 async function serveApi(request, response, requestUrl) {
-  if (request.method !== "GET") {
+  if (request.method !== "GET" && request.method !== "PUT") {
     sendJson(response, 405, { error: "Method not allowed" });
     return;
   }
@@ -361,6 +364,17 @@ async function serveApi(request, response, requestUrl) {
   const connection = connections.get(requestUrl.searchParams.get("client"));
   if (!connection) {
     sendJson(response, 404, { error: "Client session not found" });
+    return;
+  }
+
+  if (request.method === "PUT" && requestUrl.pathname === "/api/file") {
+    const relative = relativeFilePath(requestUrl.searchParams.get("path"));
+    if (!relative) { sendJson(response, 400, { error: "Invalid file path" }); return; }
+    const cwd = await connectionCwd(connection); const filePath = pathInside(cwd, relative);
+    let body = "";
+    for await (const chunk of request) { body += chunk; if (Buffer.byteLength(body) > maxFileSize + 1024) break; }
+    try { const payload = JSON.parse(body); if (typeof payload.content !== "string" || Buffer.byteLength(payload.content) > maxFileSize) throw new Error("Invalid content"); await writeFile(filePath, payload.content, "utf8"); sendJson(response, 200, { path: relative }); }
+    catch { sendJson(response, 400, { error: "Could not save file" }); }
     return;
   }
 
@@ -668,6 +682,36 @@ function cleanUpConnection(connection) {
   void pollTmuxClients();
 }
 
+function documentFilePath(documentName) {
+  if (typeof documentName !== "string" || !documentName.startsWith(collabPrefix)) return null;
+  return relativeFilePath(documentName.slice(collabPrefix.length));
+}
+
+const hocuspocus = new HocuspocusServer({
+  onAuthenticate: async ({ requestParameters }) => {
+    if (!tokenMatches(requestParameters.get("token"))) throw new Error("Unauthorized");
+  },
+  onLoadDocument: async ({ document, documentName }) => {
+    const relative = documentFilePath(documentName);
+    if (!relative) return document;
+    const filePath = pathInside(process.cwd(), relative);
+    try {
+      const content = await readFile(filePath, "utf8");
+      document.getText("content").insert(0, content);
+    } catch (error) {
+      if (error.code !== "ENOENT") throw error;
+    }
+    return document;
+  },
+  onStoreDocument: async ({ document, documentName }) => {
+    const relative = documentFilePath(documentName);
+    if (!relative) return;
+    const filePath = pathInside(process.cwd(), relative);
+    const { writeFile } = await import("node:fs/promises");
+    await writeFile(filePath, document.getText("content").toString(), "utf8");
+  }
+});
+
 async function attachTerminal(websocket) {
   const id = createClientId();
   const sessionName = `${tmuxSession}-${id}`;
@@ -750,6 +794,17 @@ server.on("upgrade", (request, socket, head) => {
     requestUrl = new URL(request.url ?? "/", `http://${request.headers.host ?? "localhost"}`);
   } catch {
     rejectUpgrade(socket, 400, "Bad Request");
+    return;
+  }
+  if (requestUrl.pathname === "/collab") {
+    if (!tokenMatches(requestUrl.searchParams.get("token"))) {
+      rejectUpgrade(socket, 401, "Unauthorized");
+      return;
+    }
+    const collabServer = new WebSocketServer({ noServer: true, perMessageDeflate: false });
+    collabServer.handleUpgrade(request, socket, head, (websocket) => {
+      hocuspocus.handleConnection(websocket, request);
+    });
     return;
   }
   if (requestUrl.pathname !== "/ws" || !tokenMatches(requestUrl.searchParams.get("token"))) {

@@ -465,7 +465,7 @@ async function openFile(filePath, broadcast = true) {
   fileEditorElement.replaceChildren(); const loading = document.createElement("span"); loading.className = "file-panel-muted"; loading.textContent = "Syncing…"; fileEditorElement.append(loading);
   try {
     const response = await fetch(fileApiUrl("/api/file", { path: filePath })); const payload = await response.json(); if (!response.ok) throw new Error(payload.error ?? "Could not open file");
-    if (fileEditor) fileEditor.destroy(); collabProvider?.destroy();
+    if (fileEditor) { fileEditor.destroy(); fileEditor = undefined; } collabProvider?.destroy();
     const collabUrl = new URL("/collab", window.location.href); collabUrl.protocol = window.location.protocol === "https:" ? "wss:" : "ws:"; collabUrl.searchParams.set("token", joinToken()); collabUrl.searchParams.set("client", clientId);
     collabDoc = new Y.Doc(); collabProvider = new HocuspocusProvider({ url: collabUrl.toString(), name: "pairterm-file:" + filePath, document: collabDoc, token: joinToken() });
     collabProvider.awareness.setLocalStateField("user", { name: identity.name, color: identity.color });
@@ -559,7 +559,11 @@ const resizeObserver = new ResizeObserver(scheduleFit);
 resizeObserver.observe(terminalElement);
 window.addEventListener("resize", scheduleFit);
 
-const token = joinToken();
+let initialToken = joinToken();
+window.addEventListener("hashchange", () => {
+  if (joinToken() !== initialToken) window.location.reload();
+});
+const token = initialToken;
 inviteElement.textContent = token ? window.location.href : "Open the full invite link printed by the server.";
 copyButton.addEventListener("click", async () => {
   try {

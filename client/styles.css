@@ -440,7 +440,10 @@ button {
 
 .file-panel {
   display: none;
-  grid-template-rows: auto minmax(100px, 0.65fr) minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  resize: horizontal;
+  width: 360px;
+  max-width: min(70vw, 720px);
   min-height: 0;
   overflow: hidden;
   border: 1px solid #243048;
@@ -492,11 +495,18 @@ button {
   line-height: 1;
 }
 
+.file-panel-body {
+  display: grid;
+  grid-template-columns: minmax(150px, 0.38fr) minmax(0, 1fr);
+  min-height: 0;
+}
+
 .file-tree {
+  min-width: 0;
   min-height: 0;
   overflow: auto;
   padding: 7px;
-  border-bottom: 1px solid #243048;
+  border-right: 1px solid #243048;
 }
 
 .file-tree details {
@@ -589,6 +599,18 @@ button {
   }
 
   .file-panel {
-    min-height: 320px;
+    width: auto;
+    max-width: none;
+    resize: vertical;
+  }
+
+  .file-panel-body {
+    grid-template-columns: 1fr;
+    grid-template-rows: minmax(130px, 0.45fr) minmax(220px, 1fr);
+  }
+
+  .file-tree {
+    border-right: 0;
+    border-bottom: 1px solid #243048;
   }
 }

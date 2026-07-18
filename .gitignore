@@ -1,2 +1,6 @@
 BRIEF.md
 node_modules/
+public/bundle.*
+npm-debug.log*
+.DS_Store
+coverage/

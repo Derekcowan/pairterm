@@ -1,0 +1,397 @@
+:root {
+  color-scheme: dark;
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  background: #070b15;
+  color: #e5edf7;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  min-width: 320px;
+  min-height: 100vh;
+  margin: 0;
+  background:
+    radial-gradient(circle at 10% 0%, rgba(34, 197, 94, 0.14), transparent 26rem),
+    #070b15;
+}
+
+button {
+  font: inherit;
+}
+
+.app-shell {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  min-height: 100vh;
+  padding: 18px;
+  gap: 14px;
+}
+
+.topbar,
+.terminal-card,
+.invite-bar {
+  border: 1px solid #243048;
+  border-radius: 12px;
+  background: rgba(13, 20, 36, 0.9);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.25);
+}
+
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 16px;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.brand-mark {
+  font-size: 27px;
+  line-height: 1;
+}
+
+.brand h1 {
+  margin: 0;
+  font-size: 16px;
+  letter-spacing: 0.01em;
+}
+
+.brand p {
+  margin: 2px 0 0;
+  color: #91a0b8;
+  font-size: 12px;
+}
+
+.status {
+  flex: 0 0 auto;
+  border: 1px solid #52627b;
+  border-radius: 999px;
+  color: #c9d4e5;
+  padding: 5px 9px;
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.status[data-state="connected"] {
+  border-color: #21894d;
+  background: rgba(34, 197, 94, 0.13);
+  color: #a7f3c5;
+}
+
+.status[data-state="connecting"] {
+  border-color: #a57a16;
+  background: rgba(250, 204, 21, 0.1);
+  color: #fef08a;
+}
+
+.status[data-state="disconnected"] {
+  border-color: #974052;
+  background: rgba(244, 63, 94, 0.1);
+  color: #fecdd3;
+}
+
+.terminal-card {
+  min-height: 0;
+  overflow: hidden;
+  padding: 8px;
+}
+
+#terminal {
+  width: 100%;
+  height: 100%;
+  min-height: 460px;
+  padding: 8px;
+}
+
+.xterm {
+  height: 100%;
+}
+
+.invite-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 10px 12px;
+}
+
+.invite-label {
+  color: #91a0b8;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+#invite-link {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  color: #c8f9d8;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#copy-link {
+  flex: 0 0 auto;
+  border: 1px solid #356947;
+  border-radius: 7px;
+  background: #1f7a43;
+  color: #f0fdf4;
+  cursor: pointer;
+  padding: 6px 9px;
+  font-size: 12px;
+  font-weight: 650;
+}
+
+#copy-link:hover {
+  background: #269953;
+}
+
+@media (max-width: 560px) {
+  .app-shell {
+    padding: 10px;
+    gap: 10px;
+  }
+
+  .topbar {
+    padding: 10px 12px;
+  }
+
+  .brand p {
+    display: none;
+  }
+
+  #terminal {
+    min-height: 360px;
+  }
+
+  .invite-bar {
+    flex-wrap: wrap;
+  }
+
+  #invite-link {
+    order: 3;
+    flex-basis: 100%;
+  }
+}
+
+
+/* Tier 1 collaboration surface */
+.app-shell {
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+}
+
+.collab-bar {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  padding: 12px 14px;
+  border: 1px solid #243048;
+  border-radius: 12px;
+  background: rgba(13, 20, 36, 0.86);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.2);
+}
+
+.collab-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  min-width: 0;
+}
+
+.collab-heading > div:first-child {
+  display: flex;
+  align-items: baseline;
+  gap: 9px;
+  min-width: 0;
+}
+
+#viewer-count {
+  color: #e5edf7;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+#room-context {
+  overflow: hidden;
+  color: #91a0b8;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.control-area {
+  display: flex;
+  align-items: center;
+  flex: 0 0 auto;
+  gap: 8px;
+}
+
+.control-status {
+  color: #aab8cc;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.control-status[data-state="granted"] {
+  color: #a7f3c5;
+}
+
+.control-status[data-state="waiting"] {
+  color: #fef08a;
+}
+
+.control-button,
+.grant-button,
+.subtle-button {
+  border-radius: 7px;
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.control-button,
+.grant-button {
+  border: 1px solid #356947;
+  background: #1f7a43;
+  color: #f0fdf4;
+  padding: 6px 9px;
+}
+
+.control-button:hover:not(:disabled),
+.grant-button:hover {
+  background: #269953;
+}
+
+.control-button:disabled {
+  border-color: #34445c;
+  background: #1a2538;
+  color: #8090a7;
+  cursor: default;
+}
+
+.participants {
+  display: flex;
+  gap: 8px;
+  min-width: 0;
+  overflow-x: auto;
+  padding-bottom: 1px;
+}
+
+.participant {
+  display: grid;
+  flex: 0 0 210px;
+  gap: 6px;
+  min-width: 0;
+  padding: 8px 9px;
+  border: 1px solid #2a3953;
+  border-radius: 8px;
+  background: rgba(7, 11, 21, 0.42);
+}
+
+.participant.is-self {
+  border-color: #356947;
+  background: rgba(34, 197, 94, 0.07);
+}
+
+.participant-topline,
+.participant-identity,
+.participant-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.participant-identity {
+  overflow: hidden;
+}
+
+.participant-identity strong {
+  overflow: hidden;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.color-dot {
+  width: 8px;
+  height: 8px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+}
+
+.participant-badge,
+.typing-indicator {
+  border-radius: 999px;
+  padding: 2px 5px;
+  font-size: 9px;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.participant-badge {
+  background: #243b2d;
+  color: #a7f3c5;
+  text-transform: uppercase;
+}
+
+.typing-indicator {
+  background: #3c351c;
+  color: #fef08a;
+}
+
+.participant p {
+  overflow: hidden;
+  margin: 0;
+  color: #91a0b8;
+  font-size: 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.participant-actions {
+  flex-wrap: wrap;
+}
+
+.subtle-button {
+  border: 1px solid #34445c;
+  background: transparent;
+  color: #aab8cc;
+  padding: 4px 7px;
+}
+
+.subtle-button:hover,
+.subtle-button.is-active {
+  border-color: #54708e;
+  background: #1b2d44;
+  color: #e5edf7;
+}
+
+#terminal[data-readonly="true"] {
+  opacity: 0.96;
+}
+
+@media (max-width: 700px) {
+  .collab-heading {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .control-area {
+    width: 100%;
+    justify-content: space-between;
+  }
+}

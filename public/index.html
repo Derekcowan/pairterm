@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#070b15" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ctext y='.9em' font-size='56'%3E%F0%9F%8D%90%3C/text%3E%3C/svg%3E" />
+    <link rel="stylesheet" href="/bundle.css" />
+    <title>PairTerm</title>
+  </head>
+  <body>
+    <main class="app-shell">
+      <header class="topbar">
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true">🍐</span>
+          <div>
+            <h1>PairTerm</h1>
+            <p>Share a terminal with a link.</p>
+          </div>
+        </div>
+        <span id="connection-status" class="status" data-state="connecting">Starting</span>
+      </header>
+
+      <section class="collab-bar" aria-label="People in this PairTerm room">
+        <div class="collab-heading">
+          <div>
+            <strong id="viewer-count">0 viewers</strong>
+            <span id="room-context">Waiting for the room roster…</span>
+          </div>
+          <div class="control-area">
+            <span id="control-status" class="control-status" data-state="viewer">Read-only viewer</span>
+            <button id="request-control" class="control-button" type="button">Request control</button>
+          </div>
+        </div>
+        <div id="participants" class="participants" aria-live="polite"></div>
+      </section>
+
+      <section class="terminal-card" aria-label="Shared terminal">
+        <div id="terminal"></div>
+      </section>
+
+      <footer class="invite-bar">
+        <span class="invite-label">Invite</span>
+        <code id="invite-link"></code>
+        <button id="copy-link" type="button">Copy link</button>
+      </footer>
+    </main>
+    <script src="/bundle.js"></script>
+  </body>
+</html>

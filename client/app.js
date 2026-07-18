@@ -25,6 +25,8 @@ const viewerCountElement = document.querySelector("#viewer-count");
 const roomContextElement = document.querySelector("#room-context");
 const participantsElement = document.querySelector("#participants");
 const filePanel = document.querySelector("#file-panel");
+const workspaceElement = document.querySelector(".workspace");
+const workspaceDivider = document.querySelector("#workspace-divider");
 const filePanelToggle = document.querySelector("#file-panel-toggle");
 const fileTreeElement = document.querySelector("#file-tree");
 const fileCwdElement = document.querySelector("#file-cwd");
@@ -541,10 +543,30 @@ requestControlButton.addEventListener("click", () => {
   sendControl({ type: "control-request" });
 });
 
+function setWorkspaceSplit(percent = 50) {
+  const clamped = Math.max(25, Math.min(75, percent));
+  workspaceElement.style.gridTemplateColumns = "minmax(0, " + clamped + "fr) 10px minmax(0, " + (100 - clamped) + "fr)";
+}
+
 filePanelToggle.addEventListener("click", () => {
   filePanel.dataset.open = filePanel.dataset.open !== "true" ? "true" : "false";
-  if (filePanel.dataset.open === "true") void loadFiles();
+  if (filePanel.dataset.open === "true") { setWorkspaceSplit(50); void loadFiles(); }
 });
+
+let draggingWorkspace = false;
+workspaceDivider.addEventListener("pointerdown", (event) => {
+  if (filePanel.dataset.open !== "true") return;
+  draggingWorkspace = true; workspaceDivider.setPointerCapture(event.pointerId); workspaceElement.classList.add("is-resizing");
+});
+workspaceDivider.addEventListener("pointermove", (event) => {
+  if (!draggingWorkspace) return;
+  const bounds = workspaceElement.getBoundingClientRect();
+  setWorkspaceSplit(((event.clientX - bounds.left) / bounds.width) * 100);
+});
+workspaceDivider.addEventListener("pointerup", (event) => {
+  draggingWorkspace = false; workspaceDivider.releasePointerCapture(event.pointerId); workspaceElement.classList.remove("is-resizing");
+});
+
 closeFileButton.addEventListener("click", closeFile);
 saveFileButton.addEventListener("click", () => void saveFile());
 

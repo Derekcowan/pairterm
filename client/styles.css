@@ -395,3 +395,200 @@ button {
     justify-content: space-between;
   }
 }
+
+
+/* Tier 2 file panel */
+.topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.panel-toggle,
+.panel-close {
+  border: 1px solid #34445c;
+  border-radius: 7px;
+  background: transparent;
+  color: #aab8cc;
+  cursor: pointer;
+  font: inherit;
+}
+
+.panel-toggle {
+  padding: 5px 9px;
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.panel-toggle:hover,
+.panel-close:hover {
+  border-color: #54708e;
+  background: #1b2d44;
+  color: #e5edf7;
+}
+
+.workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 0;
+  gap: 14px;
+}
+
+.workspace:has(.file-panel[data-open="true"]) {
+  grid-template-columns: minmax(0, 1fr) 360px;
+}
+
+.file-panel {
+  display: none;
+  grid-template-rows: auto minmax(100px, 0.65fr) minmax(0, 1fr);
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid #243048;
+  border-radius: 12px;
+  background: rgba(13, 20, 36, 0.92);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.2);
+}
+
+.file-panel[data-open="true"] {
+  display: grid;
+}
+
+.file-panel-heading,
+.file-viewer-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+  padding: 10px 12px;
+  border-bottom: 1px solid #243048;
+}
+
+.file-panel-heading > div {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+
+.file-panel-heading strong {
+  font-size: 13px;
+}
+
+#file-cwd,
+#file-name {
+  overflow: hidden;
+  color: #91a0b8;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.panel-close {
+  width: 25px;
+  height: 25px;
+  padding: 0;
+  font-size: 18px;
+  line-height: 1;
+}
+
+.file-tree {
+  min-height: 0;
+  overflow: auto;
+  padding: 7px;
+  border-bottom: 1px solid #243048;
+}
+
+.file-tree details {
+  color: #c9d4e5;
+  font-size: 12px;
+}
+
+.file-tree summary {
+  cursor: pointer;
+  list-style: none;
+  padding: 5px 6px;
+}
+
+.file-tree summary::-webkit-details-marker {
+  display: none;
+}
+
+.file-tree summary:hover,
+.file-tree-file:hover {
+  border-radius: 5px;
+  background: #1b2d44;
+}
+
+.file-tree-children {
+  padding-left: 14px;
+}
+
+.file-tree-file {
+  display: block;
+  width: 100%;
+  overflow: hidden;
+  border: 0;
+  background: transparent;
+  color: #aab8cc;
+  cursor: pointer;
+  padding: 5px 6px;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: inherit;
+  font-size: 12px;
+}
+
+.file-panel-muted,
+.file-panel-error {
+  display: block;
+  padding: 10px;
+  color: #8090a7;
+  font-size: 11px;
+}
+
+.file-panel-error {
+  color: #fecdd3;
+}
+
+.file-viewer {
+  display: none;
+  min-height: 0;
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+.file-viewer[data-visible="true"] {
+  display: grid;
+}
+
+.file-editor {
+  min-height: 0;
+  overflow: auto;
+}
+
+.file-editor .cm-editor {
+  height: 100%;
+  font-size: 12px;
+}
+
+.file-editor .cm-scroller {
+  overflow: auto;
+}
+
+@media (max-width: 900px) {
+  .workspace:has(.file-panel[data-open="true"]) {
+    grid-template-columns: minmax(0, 1fr) 300px;
+  }
+}
+
+@media (max-width: 700px) {
+  .workspace:has(.file-panel[data-open="true"]) {
+    grid-template-columns: 1fr;
+    grid-template-rows: minmax(320px, 1fr) minmax(320px, 55vh);
+  }
+
+  .file-panel {
+    min-height: 320px;
+  }
+}

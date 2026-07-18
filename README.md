@@ -35,19 +35,54 @@ If the address is unreachable, check that both devices are on the same network a
 
 ## Share across networks with Cloudflare
 
-If LAN client isolation blocks the connection, use a temporary Cloudflare Quick Tunnel. Keep both PairTerm and cloudflared running:
+If LAN client isolation blocks the connection, use a temporary Cloudflare Quick Tunnel. Quick Tunnels do not require a Cloudflare account or domain.
+
+### 1. Install cloudflared
+
+- macOS: `brew install cloudflared`
+- Linux or Windows: use Cloudflare's [cloudflared downloads](https://developers.cloudflare.com/tunnel/downloads/) page.
+
+Verify the install:
+
+```bash
+cloudflared --version
+```
+
+### 2. Start PairTerm
+
+In the PairTerm project directory, keep the server running in one terminal:
+
+```bash
+HOST=127.0.0.1 npm start
+```
+
+Copy the token from the URL printed by PairTerm. Do not close this terminal.
+
+### 3. Start the Quick Tunnel
+
+Open a second terminal on the same machine and run:
 
 ```bash
 cloudflared tunnel --url http://127.0.0.1:7700
 ```
 
-Cloudflared prints a temporary HTTPS URL such as `https://example.trycloudflare.com`. Append the PairTerm token from the PairTerm startup output:
+Wait for cloudflared to print a line containing a URL like:
 
 ```text
-https://example.trycloudflare.com/#<token>
+https://random-words.trycloudflare.com
 ```
 
-The ICMP `ping_group_range` warning and UDP receive-buffer warning are safe to ignore for this HTTP/WebSocket tunnel. If the tunnel process exits, rerun it with `--protocol http2`.
+Keep cloudflared running. If you see `ping_group_range`, ICMP proxy, or UDP receive-buffer warnings, those do not stop this HTTP/WebSocket tunnel. If cloudflared exits, retry with `--protocol http2`.
+
+### 4. Create the invite link
+
+Append the PairTerm token after a `#`:
+
+```text
+https://random-words.trycloudflare.com/#<pairterm-token>
+```
+
+Share that complete URL with the other user. The URL and token change whenever PairTerm restarts or a new Quick Tunnel is created.
 
 ## Test with a second user
 

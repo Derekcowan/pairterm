@@ -429,6 +429,7 @@ button {
 
 .workspace {
   display: grid;
+  height: 100%;
   grid-template-columns: minmax(0, 1fr);
   min-height: 0;
   gap: 14px;
@@ -464,10 +465,8 @@ button {
 .file-panel {
   display: none;
   grid-template-rows: auto minmax(0, 1fr);
-  resize: horizontal;
-  width: 360px;
-  max-width: min(70vw, 720px);
   min-height: 0;
+  height: 100%;
   overflow: hidden;
   border: 1px solid #243048;
   border-radius: 12px;
@@ -626,9 +625,7 @@ button {
   }
 
   .file-panel {
-    width: auto;
-    max-width: none;
-    resize: vertical;
+    height: auto;
   }
 
   .file-panel-body {

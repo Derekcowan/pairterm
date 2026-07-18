@@ -34,7 +34,6 @@ const fileViewer = document.querySelector("#file-viewer");
 const fileNameElement = document.querySelector("#file-name");
 const fileEditorElement = document.querySelector("#file-editor");
 const closeFileButton = document.querySelector("#close-file");
-const saveFileButton = document.querySelector("#save-file");
 const fileChangedBanner = document.querySelector("#file-changed");
 const terminal = new Terminal({
   cursorBlink: true,
@@ -462,33 +461,20 @@ async function loadFiles() {
 
 async function openFile(filePath, broadcast = true) {
   if (!clientId || !joinToken()) return;
-  filePanel.dataset.open = "true";
-  fileViewer.dataset.visible = "true";
-  fileNameElement.textContent = filePath;
-  fileChangedBanner.hidden = true;
-  fileEditorElement.replaceChildren();
-  const loading = document.createElement("span"); loading.className = "file-panel-muted"; loading.textContent = "Loading…"; fileEditorElement.append(loading);
+  filePanel.dataset.open = "true"; fileViewer.dataset.visible = "true"; fileNameElement.textContent = filePath; fileChangedBanner.hidden = true;
+  fileEditorElement.replaceChildren(); const loading = document.createElement("span"); loading.className = "file-panel-muted"; loading.textContent = "Syncing…"; fileEditorElement.append(loading);
   try {
-    const response = await fetch(fileApiUrl("/api/file", { path: filePath })); const payload = await response.json();
-    if (!response.ok) throw new Error(payload.error ?? "Could not open file");
+    const response = await fetch(fileApiUrl("/api/file", { path: filePath })); const payload = await response.json(); if (!response.ok) throw new Error(payload.error ?? "Could not open file");
     if (fileEditor) fileEditor.destroy(); collabProvider?.destroy();
-    const collabUrl = new URL("/collab", window.location.href); collabUrl.protocol = window.location.protocol === "https:" ? "wss:" : "ws:"; collabUrl.searchParams.set("token", joinToken());
-    collabDoc = new Y.Doc();
-    collabProvider = new HocuspocusProvider({ url: collabUrl.toString(), name: "pairterm-file:" + filePath, document: collabDoc, token: joinToken() });
+    const collabUrl = new URL("/collab", window.location.href); collabUrl.protocol = window.location.protocol === "https:" ? "wss:" : "ws:"; collabUrl.searchParams.set("token", joinToken()); collabUrl.searchParams.set("client", clientId);
+    collabDoc = new Y.Doc(); collabProvider = new HocuspocusProvider({ url: collabUrl.toString(), name: "pairterm-file:" + filePath, document: collabDoc, token: joinToken() });
     collabProvider.awareness.setLocalStateField("user", { name: identity.name, color: identity.color });
-    const extensions = [oneDark, EditorView.lineWrapping, yCollab(collabDoc.getText("content"), collabProvider.awareness)];
+    const extensions = [oneDark, EditorView.lineWrapping, yCollab(collabDoc.getText("content"), collabProvider.awareness)]; if (!getSelf()?.canControl) extensions.push(EditorState.readOnly.of(true), EditorView.editable.of(false));
     const language = languageForFile(filePath); if (language) extensions.push(language);
-    fileEditorElement.replaceChildren(); fileEditor = new EditorView({ state: EditorState.create({ doc: payload.content, extensions }), parent: fileEditorElement });
-    currentFilePath = filePath; diskSnapshot = payload.content; saveFileButton.disabled = false;
+    const renderEditor = () => { fileEditorElement.replaceChildren(); fileEditor = new EditorView({ state: EditorState.create({ doc: collabDoc.getText("content").toString(), extensions }), parent: fileEditorElement }); };
+    collabProvider.on("synced", () => { if (!fileEditor) renderEditor(); }); if (collabProvider.synced) renderEditor(); currentFilePath = filePath; diskSnapshot = payload.content;
     if (broadcast) sendControl({ type: "open-file", path: filePath });
   } catch (error) { fileEditorElement.replaceChildren(); const failure = document.createElement("span"); failure.className = "file-panel-error"; failure.textContent = error.message; fileEditorElement.append(failure); }
-}
-
-async function saveFile() {
-  if (!currentFilePath || !collabDoc) return;
-  const response = await fetch(fileApiUrl("/api/file", { path: currentFilePath }), { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ content: collabDoc.getText("content").toString() }) });
-  if (!response.ok) { fileChangedBanner.textContent = "Could not save file"; fileChangedBanner.hidden = false; return; }
-  diskSnapshot = collabDoc.getText("content").toString(); fileChangedBanner.hidden = true;
 }
 
 function closeFile() {
@@ -568,7 +554,6 @@ workspaceDivider.addEventListener("pointerup", (event) => {
 });
 
 closeFileButton.addEventListener("click", closeFile);
-saveFileButton.addEventListener("click", () => void saveFile());
 
 const resizeObserver = new ResizeObserver(scheduleFit);
 resizeObserver.observe(terminalElement);

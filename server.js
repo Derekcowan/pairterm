@@ -688,8 +688,11 @@ function documentFilePath(documentName) {
 }
 
 const hocuspocus = new Hocuspocus({
-  onAuthenticate: async ({ requestParameters }) => {
+  onAuthenticate: async ({ requestParameters, connectionConfig }) => {
     if (!tokenMatches(requestParameters.get("token"))) throw new Error("Unauthorized");
+    const connection = connections.get(requestParameters.get("client"));
+    if (!connection) throw new Error("Unknown client");
+    connectionConfig.readOnly = !connection.canControl;
   },
   onLoadDocument: async ({ document, documentName }) => {
     const relative = documentFilePath(documentName);

@@ -812,7 +812,11 @@ server.on("upgrade", (request, socket, head) => {
     try {
       collabWebsocketServer.handleUpgrade(request, socket, head, (websocket) => {
         try {
-          hocuspocus.handleConnection(websocket, request);
+          // handleConnection only creates the handler; incoming messages must be pumped in manually.
+          const collabClient = hocuspocus.handleConnection(websocket, request);
+          websocket.on("message", (data) => collabClient.handleMessage(new Uint8Array(data)));
+          websocket.on("close", (code, reason) => collabClient.handleClose({ code, reason: reason?.toString() }));
+          websocket.on("error", () => collabClient.handleClose({ code: 1011, reason: "socket error" }));
         } catch (error) {
           console.error(`PairTerm collaboration connection failed: ${error.message}`);
           websocket.close(1011, "Collaboration connection failed");

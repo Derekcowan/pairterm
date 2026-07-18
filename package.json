@@ -4,7 +4,7 @@
   "description": "Share a terminal, an agent session, and a codebase with a link.",
   "type": "module",
   "scripts": {
-    "build": "esbuild client/app.js --bundle --format=iife --sourcemap --outfile=public/bundle.js",
+    "build": "esbuild client/app.js --bundle --format=iife --minify --sourcemap --outfile=public/bundle.js",
     "start": "npm run build && node server.js",
     "dev": "npm run build && node --watch server.js"
   },

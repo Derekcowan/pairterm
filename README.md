@@ -6,7 +6,7 @@
 
 **Pair on a real terminal, agent session, and codebase with anyone, on any device, with just a link.**
 
-> Demo GIF: record the two-browser walkthrough from [the shot list](docs/demo-shot-list.md) and save it as [docs/demo.gif](docs/demo.gif).
+![PairTerm demo: two browsers sharing one terminal, an agent writing a file, and tandem editing with named cursors](docs/demo.gif)
 
 PairTerm gives a host and collaborators one shared terminal, agent session, and codebase. Collaborators can watch from any browser, open the live file tree, and edit together when the host grants control.
 
@@ -57,6 +57,8 @@ PairTerm protects each room with a join token in the URL fragment. The first con
 3. Confirm both people see the same terminal and presence bar.
 4. Request control from the second browser and grant it from the host.
 5. Open **Files**, create a file in the terminal, and open it in both browsers.
+
+For invite links that pre-name a viewer, append URL parameters such as `?name=Alex&color=%2338bdf8` before the `#token` fragment.
 
 ## License
 

@@ -115,10 +115,14 @@ function colorForName(name) {
 
 function loadIdentity() {
   const storedName = normalizeName(safeStorageGet("pairterm.name"));
-  const chosenName = normalizeName(window.prompt("Choose a display name for this PairTerm room", storedName || ""));
+  // A ?name= query parameter skips the prompt so invite links can pre-name viewers.
+  const urlParams = new URLSearchParams(window.location.search);
+  const urlName = normalizeName(urlParams.get("name") ?? "");
+  const urlColor = /^#[0-9a-f]{6}$/i.test(urlParams.get("color") ?? "") ? urlParams.get("color") : null;
+  const chosenName = urlName || normalizeName(window.prompt("Choose a display name for this PairTerm room", storedName || ""));
   const name = chosenName || storedName || "Guest";
   const storedColor = safeStorageGet("pairterm.color");
-  const color = /^#[0-9a-f]{6}$/i.test(storedColor ?? "") ? storedColor : colorForName(name);
+  const color = urlColor ?? (urlName ? colorForName(name) : (/^#[0-9a-f]{6}$/i.test(storedColor ?? "") ? storedColor : colorForName(name)));
 
   safeStorageSet("pairterm.name", name);
   safeStorageSet("pairterm.color", color);

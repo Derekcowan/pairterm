@@ -1,110 +1,65 @@
-# 🍐 PairTerm
+# PairTerm
 
-Pair programming, pear-shaped. Share a terminal and an agent session with a link.
+<p align="center"><img src="assets/pairterm-logo.svg" alt="PairTerm pear and terminal logo" width="420"></p>
 
-PairTerm lets a host share one real terminal session with people on other laptops, phones, or tablets. Everyone sees the same tmux windows; the host controls who can type.
+> Pair programming, pear-shaped.
 
-## Run it
+**Pair on a real terminal, agent session, and codebase with anyone, on any device, with just a link.**
+
+> Demo GIF: record the two-browser walkthrough from [the shot list](docs/demo-shot-list.md) and save it as [docs/demo.gif](docs/demo.gif).
+
+PairTerm gives a host and collaborators one shared terminal, agent session, and codebase. Collaborators can watch from any browser, open the live file tree, and edit together when the host grants control.
+
+## Install
 
 Requirements: Node.js 22+, tmux, and npm.
 
-```bash
-git clone https://github.com/Derekcowan/pairterm.git
-cd pairterm
-npm install
-npm start
-```
+    git clone https://github.com/Derekcowan/pairterm.git
+    cd pairterm
+    npm i
+    npm start
 
-The server prints an invite URL containing a one-time-per-process token. Open that exact URL in a browser.
+The server prints an invite URL. Open that exact URL in a browser.
 
-## Share on your LAN
+For another device on the same LAN:
 
-The default server is localhost-only. To let another device on the same network join, restart it with an all-interface bind:
+    HOST=0.0.0.0 npm start
 
-```bash
-HOST=0.0.0.0 npm start
-```
+To keep the invite token stable across restarts, set `PAIRTERM_TOKEN`:
 
-Open the printed URL using the host computer's LAN address, for example:
+    PAIRTERM_TOKEN=my-room-token npm start
 
-```text
-http://192.168.1.12:7700/#<token>
-```
+## Share across networks
 
-If the address is unreachable, check that both devices are on the same network and that the host firewall allows TCP port 7700. Some venue Wi-Fi networks isolate clients.
+Install [cloudflared](https://developers.cloudflare.com/tunnel/downloads/), then keep PairTerm running in one terminal and start a Quick Tunnel in another:
 
-## Share across networks with Cloudflare
+    HOST=127.0.0.1 PAIRTERM_TOKEN=my-room-token npm start
+    cloudflared tunnel --protocol http2 --url http://127.0.0.1:7700
 
-If LAN client isolation blocks the connection, use a temporary Cloudflare Quick Tunnel. Quick Tunnels do not require a Cloudflare account or domain.
-
-### 1. Install cloudflared
-
-- macOS: `brew install cloudflared`
-- Linux or Windows: use Cloudflare's [cloudflared downloads](https://developers.cloudflare.com/tunnel/downloads/) page.
-
-Verify the install:
-
-```bash
-cloudflared --version
-```
-
-### 2. Start PairTerm
-
-In the PairTerm project directory, keep the server running in one terminal:
-
-```bash
-HOST=127.0.0.1 npm start
-```
-
-Copy the token from the URL printed by PairTerm. Do not close this terminal.
-
-### 3. Start the Quick Tunnel
-
-Open a second terminal on the same machine and run:
-
-```bash
-cloudflared tunnel --url http://127.0.0.1:7700
-```
-
-Wait for cloudflared to print a line containing a URL like:
-
-```text
-https://random-words.trycloudflare.com
-```
-
-Keep cloudflared running. If you see `ping_group_range`, ICMP proxy, or UDP receive-buffer warnings, those do not stop this HTTP/WebSocket tunnel. If cloudflared exits, retry with `--protocol http2`.
-
-### 4. Create the invite link
-
-Append the PairTerm token after a `#`:
-
-```text
-https://random-words.trycloudflare.com/#<pairterm-token>
-```
-
-Share that complete URL with the other user. The URL and token change whenever PairTerm restarts or a new Quick Tunnel is created.
-
-## Test with a second user
-
-1. Open the invite URL on a second device or in an incognito window.
-2. Choose a different display name when prompted.
-3. Confirm both people appear in the presence bar and see the same terminal.
-4. The second user clicks **Request control**.
-5. The host clicks **Grant**.
-6. Type a command from the granted device and confirm both terminals see it.
-7. Create another tmux window and test **Jump** and **Follow**.
+Cloudflared prints a URL such as `https://words.trycloudflare.com`. Append `#my-room-token` and share the complete link. Keep both processes running.
 
 ## Security model
 
-The server generates a random join token at startup. The token is kept in the URL fragment and passed to the WebSocket handshake; connections with a missing or incorrect token are rejected. The first connected user is the host. Other users are read-only until the host grants control, and the server drops input from ungranted clients.
+PairTerm protects each room with a join token in the URL fragment. The first connected person is the host; everyone else is read-only by default. A viewer requests control, the host grants it, and the server enforces the grant for terminal and editor input. There are no accounts or stored identities, so share invite links only with people you trust.
 
-PairTerm is designed for trusted, temporary rooms. It does not provide accounts, persistence, or a full authentication system. Do not share an invite URL with people who should not see the terminal.
+## Use cases
 
-## Development
+- Pairing on agent sessions with Codex or Claude Code
+- Onboarding a teammate into a real project
+- Teaching and workshops with up to 20 read-only viewers
+- Remote interviews and live coding
+- Incident response and remote troubleshooting
 
-```bash
-npm run build
-npm run dev
-```
+## Test with a second user
 
-The server uses Node.js, `ws`, `node-pty`, and tmux. The browser terminal uses xterm.js and the fit addon. PairTerm is MIT licensed.
+1. Open the invite URL on a second device or incognito window.
+2. Choose a different display name.
+3. Confirm both people see the same terminal and presence bar.
+4. Request control from the second browser and grant it from the host.
+5. Open **Files**, create a file in the terminal, and open it in both browsers.
+
+## License
+
+[![MIT License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
+
+MIT licensed.

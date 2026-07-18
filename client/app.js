@@ -33,7 +33,8 @@ const fileCwdElement = document.querySelector("#file-cwd");
 const fileViewer = document.querySelector("#file-viewer");
 const fileNameElement = document.querySelector("#file-name");
 const fileEditorElement = document.querySelector("#file-editor");
-const closeFileButton = document.querySelector("#close-file");
+const closeFilePanelButton = document.querySelector("#close-file-panel");
+const closeFileViewerButton = document.querySelector("#close-file-viewer");
 const fileChangedBanner = document.querySelector("#file-changed");
 const terminal = new Terminal({
   cursorBlink: true,
@@ -42,10 +43,12 @@ const terminal = new Terminal({
   lineHeight: 1.2,
   scrollback: 5_000,
   theme: {
-    background: "#0b1020",
-    foreground: "#e5edf7",
-    cursor: "#86efac",
-    selectionBackground: "#36536d"
+    // xterm cannot parse oklch(); these are the hex equivalents of the --card /
+    // --foreground / --primary tokens in styles.css. Keep them in sync.
+    background: "#18181b",
+    foreground: "#fafafa",
+    cursor: "#60a5fa",
+    selectionBackground: "#60a5fa40"
   }
 });
 const fitAddon = new FitAddon();
@@ -535,12 +538,13 @@ requestControlButton.addEventListener("click", () => {
 
 function setWorkspaceSplit(percent = 50) {
   const clamped = Math.max(25, Math.min(75, percent));
-  workspaceElement.style.gridTemplateColumns = "minmax(0, " + clamped + "fr) 10px minmax(0, " + (100 - clamped) + "fr)";
+  workspaceElement.style.gridTemplateColumns = "minmax(0, " + clamped + "fr) 6px minmax(0, " + (100 - clamped) + "fr)";
 }
 
 filePanelToggle.addEventListener("click", () => {
   filePanel.dataset.open = filePanel.dataset.open !== "true" ? "true" : "false";
   if (filePanel.dataset.open === "true") { setWorkspaceSplit(50); void loadFiles(); }
+  else workspaceElement.style.gridTemplateColumns = "minmax(0, 1fr)";
 });
 
 let draggingWorkspace = false;
@@ -557,7 +561,8 @@ workspaceDivider.addEventListener("pointerup", (event) => {
   draggingWorkspace = false; workspaceDivider.releasePointerCapture(event.pointerId); workspaceElement.classList.remove("is-resizing");
 });
 
-closeFileButton.addEventListener("click", closeFile);
+closeFilePanelButton.addEventListener("click", () => { filePanel.dataset.open = "false"; workspaceElement.style.gridTemplateColumns = "minmax(0, 1fr)"; });
+closeFileViewerButton.addEventListener("click", closeFile);
 
 const resizeObserver = new ResizeObserver(scheduleFit);
 resizeObserver.observe(terminalElement);

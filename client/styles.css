@@ -1,8 +1,6 @@
 :root {
   color-scheme: dark;
   font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  background: #070b15;
-  color: #e5edf7;
 }
 
 * {
@@ -13,9 +11,6 @@ body {
   min-width: 320px;
   min-height: 100vh;
   margin: 0;
-  background:
-    radial-gradient(circle at 10% 0%, rgba(34, 197, 94, 0.14), transparent 26rem),
-    #070b15;
 }
 
 button {
@@ -206,7 +201,7 @@ button {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 14px;
+  gap: 6px;
   min-width: 0;
 }
 
@@ -435,8 +430,11 @@ button {
   gap: 14px;
 }
 
+/* When the file panel is open the divider column IS the gap (grid gap drops to
+   0) so the terminal↔files spacing stays 14px, matching the shell rhythm. */
 .workspace:has(.file-panel[data-open="true"]) {
-  grid-template-columns: minmax(0, 1fr) 10px minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) 14px minmax(0, 1fr);
+  gap: 0;
 }
 
 .workspace-divider {
@@ -445,16 +443,14 @@ button {
 
 .workspace:has(.file-panel[data-open="true"]) .workspace-divider {
   display: block;
-  width: 10px;
+  width: 100%;
   cursor: col-resize;
-  border-left: 1px solid transparent;
-  border-right: 1px solid transparent;
 }
 
 .workspace:has(.file-panel[data-open="true"]) .workspace-divider:hover,
 .workspace.is-resizing .workspace-divider {
-  border-color: #54708e;
-  background: #1b2d44;
+  background: var(--muted);
+  border-radius: 3px;
 }
 
 .workspace.is-resizing {
@@ -519,8 +515,12 @@ button {
 
 .file-panel-body {
   display: grid;
-  grid-template-columns: minmax(150px, 0.38fr) minmax(0, 1fr);
+  grid-template-columns: 1fr;
   min-height: 0;
+}
+
+.file-panel:has(.file-viewer[data-visible="true"]) .file-panel-body {
+  grid-template-columns: minmax(150px, 0.38fr) minmax(0, 1fr);
 }
 
 .file-tree {
@@ -610,7 +610,7 @@ button {
 
 @media (max-width: 900px) {
   .workspace:has(.file-panel[data-open="true"]) {
-    grid-template-columns: minmax(0, 1fr) 10px minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) 14px minmax(0, 1fr);
   }
 }
 
@@ -618,6 +618,7 @@ button {
   .workspace:has(.file-panel[data-open="true"]) {
     grid-template-columns: 1fr;
     grid-template-rows: minmax(320px, 1fr) minmax(320px, 55vh);
+    gap: 14px;
   }
 
   .workspace-divider {
@@ -667,3 +668,45 @@ button {
 .file-editor .cm-ySelection {
   mix-blend-mode: screen;
 }
+
+
+/* Tuton / shadcn-inspired semantic theme */
+:root {
+  --background: oklch(0.141 0.005 285.823);
+  --card: oklch(0.21 0.006 285.885);
+  --foreground: oklch(0.985 0 0);
+  --muted: oklch(0.274 0.006 286.033);
+  --muted-foreground: oklch(0.705 0.015 286.067);
+  --border: oklch(1 0 0 / 10%);
+  --primary: oklch(0.707 0.165 254.624);
+  --primary-foreground: oklch(0.141 0.005 285.823);
+  --success: oklch(0.74 0.18 150);
+  --warning: oklch(0.82 0.14 76);
+  --destructive: oklch(0.704 0.191 22.216);
+  --status-foreground: oklch(0.141 0.005 285.823);
+  --radius: 0.65rem;
+}
+
+body { background: var(--background); color: var(--foreground); }
+.topbar, .terminal-card, .invite-bar, .collab-bar, .file-panel, .participant { background: var(--card); border-color: var(--border); border-radius: var(--radius); box-shadow: 0 1px 3px rgb(0 0 0 / 0.18); }
+.topbar, .terminal-card, .invite-bar { box-shadow: 0 1px 3px rgb(0 0 0 / 0.18); }
+.brand h1, .file-panel-heading strong, .file-viewer-heading strong, .participant strong { font-weight: 600; }
+.brand p, .participant p, #file-cwd, #file-name, .invite-label, .file-panel-muted { color: var(--muted-foreground); }
+.status[data-state="connected"] { background: color-mix(in oklab, var(--success) 10%, transparent); border-color: color-mix(in oklab, var(--success) 45%, transparent); color: var(--success); }
+.status[data-state="disconnected"] { background: color-mix(in oklab, var(--destructive) 10%, transparent); border-color: color-mix(in oklab, var(--destructive) 45%, transparent); color: var(--destructive); }
+.status[data-state="connecting"], .typing-indicator { background: color-mix(in oklab, var(--warning) 10%, transparent); border-color: color-mix(in oklab, var(--warning) 45%, transparent); color: var(--warning); }
+button, .panel-toggle, .subtle-button, .control-button, .grant-button, #copy-link { min-height: 2.25rem; border-radius: calc(var(--radius) - 0.15rem); font-weight: 500; }
+.panel-toggle, .subtle-button { background: var(--muted); border-color: var(--border); color: var(--foreground); }
+.control-button, .grant-button, #copy-link { background: var(--primary); border-color: var(--primary); color: var(--primary-foreground); }
+.control-button:disabled { background: var(--muted); border-color: var(--border); color: var(--muted-foreground); }
+.grant-button:hover, .control-button:hover:not(:disabled), #copy-link:hover { filter: brightness(1.08); }
+.subtle-button:hover, .panel-toggle:hover { background: color-mix(in oklab, var(--muted) 80%, var(--foreground)); color: var(--foreground); }
+.participant-badge { background: color-mix(in oklab, var(--primary) 15%, transparent); color: var(--primary); }
+.participant.is-self { background: color-mix(in oklab, var(--primary) 8%, transparent); border-color: color-mix(in oklab, var(--primary) 45%, transparent); }
+.file-tree, .file-viewer-heading, .file-panel-heading { border-color: var(--border); }
+.file-tree-file, .file-tree details { color: var(--foreground); }
+.file-tree summary:hover, .file-tree-file:hover, .subtle-button.is-active { background: var(--muted); }
+.file-editor .cm-editor, .file-editor .cm-scroller { background: var(--card); }
+.file-editor .cm-gutters { background: var(--card); color: var(--muted-foreground); border-color: var(--border); }
+.file-editor .cm-ySelectionInfo { color: var(--status-foreground); }
+.file-panel-error { color: var(--destructive); }

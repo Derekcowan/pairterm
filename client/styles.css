@@ -183,7 +183,35 @@ button {
 
 /* Tier 1 collaboration surface */
 .app-shell {
-  grid-template-rows: auto auto auto minmax(0, 1fr);
+  grid-template-rows: auto auto minmax(0, 1fr);
+}
+
+.topbar-invite {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+  margin: 0 8px;
+}
+
+.topbar-invite #invite-link {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+  color: var(--muted-foreground);
+}
+
+@media (max-width: 900px) {
+  .topbar-invite .invite-label,
+  .topbar-invite #invite-link {
+    display: none;
+  }
+  .topbar-invite {
+    flex: 0 0 auto;
+    margin: 0;
+  }
 }
 
 .collab-bar {

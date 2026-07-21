@@ -118,10 +118,15 @@ async function serveStatic(request, response) {
 }
 
 function tokenMatches(candidate) {
-  if (typeof candidate !== "string" || candidate.length !== joinToken.length) {
+  if (typeof candidate !== "string") {
     return false;
   }
-  return timingSafeEqual(Buffer.from(candidate), Buffer.from(joinToken));
+  const candidateBuffer = Buffer.from(candidate);
+  const tokenBuffer = Buffer.from(joinToken);
+  if (candidateBuffer.length !== tokenBuffer.length) {
+    return false;
+  }
+  return timingSafeEqual(candidateBuffer, tokenBuffer);
 }
 
 function rejectUpgrade(socket, status, message) {
@@ -368,6 +373,7 @@ async function serveApi(request, response, requestUrl) {
   }
 
   if (request.method === "PUT" && requestUrl.pathname === "/api/file") {
+    if (!connection.canControl) { sendJson(response, 403, { error: "Control has not been granted" }); return; }
     const relative = relativeFilePath(requestUrl.searchParams.get("path"));
     if (!relative) { sendJson(response, 400, { error: "Invalid file path" }); return; }
     const cwd = await connectionCwd(connection); const filePath = pathInside(cwd, relative);
